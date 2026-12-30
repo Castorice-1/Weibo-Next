@@ -279,13 +279,22 @@ export struct WeiboPostDetail {
         (): void => {
           this.GestureSharePreview();
         }, 0, true, { scale: 1, waitUntilRenderFinished: true });
-      const packer: image.ImagePacker = image.createImagePacker();
-      const data: ArrayBuffer = await packer.packToData(pixelMap, { format: 'image/png', quality: 100 });
-      const file: fileIo.File = fileIo.openSync(previewPath, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE);
+      let data: ArrayBuffer;
       try {
-        fileIo.writeSync(file.fd, data);
+        const packer: image.ImagePacker = image.createImagePacker();
+        try {
+          data = await packer.packToData(pixelMap, { format: 'image/png', quality: 100 });
+        } finally {
+          await packer.release();
+        }
       } finally {
-        fileIo.closeSync(file.fd);
+        await pixelMap.release();
+      }
+      const file: fileIo.File = await fileIo.open(previewPath, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE);
+      try {
+        await fileIo.write(file.fd, data);
+      } finally {
+        await fileIo.close(file);
       }
       return fileUri.getUriFromPath(previewPath);
     } catch {
